@@ -11,9 +11,9 @@ npm test
 ```
 
 ## Deploy
-1. Build/push image (Gitea workflow, or `docker build -t REGISTRY/cardwatch .`).
+1. Pushing to `main` runs the GitHub workflow, which tests and publishes `ghcr.io/tylerobara/cardwatch` (latest + sha). Make the package public in GitHub (Packages → settings) so the cluster can pull it without a secret.
 2. Create the secret (see `deploy/secret.example.yaml`).
-3. Edit image/host in `deploy/cardwatch.yaml`, then `kubectl apply -f deploy/cardwatch.yaml`.
+3. Apply `deploy/cardwatch.yaml` (host `cards.obara.dev`), or deploy via the k8slab ArgoCD app.
 4. Open the HTTPS URL on each phone → Share/Menu → Add to Home Screen.
 
 Data (SQLite + photos) lives on the PVC at `/data`; back it up.

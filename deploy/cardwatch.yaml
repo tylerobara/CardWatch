@@ -1,4 +1,5 @@
-# Edit: image, host, storageClassName (optional), TLS issuer. Create the Secret first (see secret.example.yaml).
+# Standalone manifests (the k8slab ArgoCD chart is the preferred deploy path).
+# Create the Secret first (see secret.example.yaml). The ghcr.io package must be public, or add an imagePullSecret.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata: { name: cardwatch-data }
@@ -20,7 +21,7 @@ spec:
       securityContext: { fsGroup: 1000, runAsUser: 1000, runAsNonRoot: true }
       containers:
         - name: cardwatch
-          image: REGISTRY/cardwatch:latest
+          image: ghcr.io/tylerobara/cardwatch:latest
           ports: [{ containerPort: 3000 }]
           env:
             - { name: SECURE_COOKIE, value: "true" }
@@ -48,11 +49,9 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: cardwatch
-  # annotations: { cert-manager.io/cluster-issuer: <your-issuer> }
 spec:
-  # ingressClassName: <your-class>
-  tls: [{ hosts: [cards.example.com], secretName: cardwatch-tls }]
+  ingressClassName: traefik
   rules:
-    - host: cards.example.com
+    - host: cards.obara.dev
       http:
         paths: [{ path: /, pathType: Prefix, backend: { service: { name: cardwatch, port: { number: 80 } } } }]
