@@ -1,0 +1,58 @@
+# Edit: image, host, storageClassName (optional), TLS issuer. Create the Secret first (see secret.example.yaml).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: cardwatch-data }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+  # storageClassName: <your-class>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: cardwatch, labels: { app: cardwatch } }
+spec:
+  replicas: 1            # SQLite on a single RWO volume: keep at 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: cardwatch } }
+  template:
+    metadata: { labels: { app: cardwatch } }
+    spec:
+      securityContext: { fsGroup: 1000, runAsUser: 1000, runAsNonRoot: true }
+      containers:
+        - name: cardwatch
+          image: REGISTRY/cardwatch:latest
+          ports: [{ containerPort: 3000 }]
+          env:
+            - { name: SECURE_COOKIE, value: "true" }
+            - { name: FAMILY_NAMES, value: "Tyler,Wife,Kid 1,Kid 2" }   # only used on first start
+            - name: FAMILY_PASSCODE
+              valueFrom: { secretKeyRef: { name: cardwatch, key: FAMILY_PASSCODE } }
+            - name: SESSION_SECRET
+              valueFrom: { secretKeyRef: { name: cardwatch, key: SESSION_SECRET } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+          readinessProbe: { httpGet: { path: /api/health, port: 3000 } }
+          livenessProbe: { httpGet: { path: /api/health, port: 3000 }, initialDelaySeconds: 10 }
+          resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: cardwatch-data }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: cardwatch }
+spec:
+  selector: { app: cardwatch }
+  ports: [{ port: 80, targetPort: 3000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cardwatch
+  # annotations: { cert-manager.io/cluster-issuer: <your-issuer> }
+spec:
+  # ingressClassName: <your-class>
+  tls: [{ hosts: [cards.example.com], secretName: cardwatch-tls }]
+  rules:
+    - host: cards.example.com
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: cardwatch, port: { number: 80 } } } }]

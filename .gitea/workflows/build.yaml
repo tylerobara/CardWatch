@@ -1,0 +1,15 @@
+name: build
+on: { push: { branches: [main] } }
+jobs:
+  test-and-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && npm test && npm run build
+      # Set repo variable REGISTRY (e.g. gitea.example.com/owner) and secrets REGISTRY_USER / REGISTRY_TOKEN
+      - run: |
+          echo "${{ secrets.REGISTRY_TOKEN }}" | docker login "${{ vars.REGISTRY }}" -u "${{ secrets.REGISTRY_USER }}" --password-stdin
+          docker build -t "${{ vars.REGISTRY }}/cardwatch:${{ github.sha }}" -t "${{ vars.REGISTRY }}/cardwatch:latest" .
+          docker push --all-tags "${{ vars.REGISTRY }}/cardwatch"
